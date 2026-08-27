@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paito Qty 4D — Dashboard Clean</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+      background: #ffffff;
+      color: #000000;
+    }
+    main { max-width: 950px; margin: auto; }
+    
+    .table-wrap { overflow-x: auto; margin-bottom: 25px; }
+
+    /* BOX COPAS EXCEL */
+    .paste-box {
+      border: 2px dashed #000;
+      background: #fdfdfd;
+      padding: 12px;
+      margin-bottom: 15px;
+    }
+    .paste-box label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+    .paste-box textarea {
+      width: 100%;
+      height: 70px;
+      border: 1px solid #000;
+      padding: 8px;
+      font-family: monospace;
+      font-size: 0.9rem;
+      box-sizing: border-box;
+    }
+
+    /* TABEL COMMON STYLES */
+    .grid-table, .recap-table, .rank-table, .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 2px solid #000;
+    }
+
+    .grid-table th, .recap-table th, .rank-table th, .summary-table th {
+      border: 1px solid #000;
+      padding: 8px 4px;
+      text-align: center;
+      font-weight: bold;
+      background: #f0f0f0;
+    }
+
+    .grid-table td, .recap-table td, .rank-table td, .summary-table td {
+      border: 1px solid #000;
+      padding: 6px;
+      text-align: center;
+    }
+
+    .grid-table td { padding: 0; height: 35px; }
+    .grid-table input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      text-align: center;
+      font-size: 1.05rem;
+      font-family: monospace;
+      outline: none;
+      background: transparent;
+    }
+
+    .recap-table tfoot { background: #f0f0f0; font-weight: bold; }
+
+    .btn-reset {
+      margin-bottom: 12px;
+      padding: 6px 14px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    h3 { margin-top: 25px; margin-bottom: 8px; font-size: 1.15rem; }
+  </style>
+</head>
+<body>
+
+<main>
+  <!-- AREA COPAS EXCEL -->
+  <div class="paste-box">
+    <label for="excelPasteArea">📋 PASTE TABEL EXCEL DI SINI (Ctrl + V):</label>
+    <textarea id="excelPasteArea" placeholder="Copy blok tabel di Excel (.xlsx), lalu paste (Ctrl+V) di kotak ini..."></textarea>
+  </div>
+
+  <button type="button" class="btn-reset" onclick="resetInputs()">Kosongkan Semua Input</button>
+  
+  <!-- 1. TABEL INPUT GRID -->
+  <div class="table-wrap">
+    <table class="grid-table">
+      <thead>
+        <tr>
+          <th>SENIN</th><th>SELASA</th><th>RABU</th><th>KAMIS</th><th>JUMAT</th><th>SABTU</th><th>MINGGU</th>
+        </tr>
+      </thead>
+      <tbody id="paitoBody"></tbody>
+    </table>
+  </div>
+
+  <!-- 2. TABEL RANGKUMAN RANKING -->
+  <h3>1. Rangkuman Top Angka (Posisi & Global)</h3>
+  <div class="table-wrap">
+    <table class="summary-table">
+      <thead>
+        <tr>
+          <th>Posisi</th>
+          <th>Top 1</th>
+          <th>Top 2</th>
+          <th>Top 3</th>
+          <th>Top 4</th>
+          <th>Top 5</th>
+        </tr>
+      </thead>
+      <tbody id="summaryBody"></tbody>
+    </table>
+  </div>
+
+  <!-- 3. TABEL REKAP COUNTIF (0-9) -->
+  <h3>2. Perhitungan CountIF (0-9)</h3>
+  <div class="table-wrap">
+    <table class="recap-table">
+      <thead>
+        <tr>
+          <th>Angka</th>
+          <th>AS (Ke-1)</th>
+          <th>KOP (Ke-2)</th>
+          <th>KEPALA (Ke-3)</th>
+          <th>EKOR (Ke-4)</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody id="recapBody"></tbody>
+      <tfoot id="recapFoot"></tfoot>
+    </table>
+  </div>
+
+  <!-- 4. TABEL RANGKING DETAIL (#1 - #10) -->
+  <h3>3. Detail Rangking Lengkap (#1 s/d #10)</h3>
+  <div class="table-wrap">
+    <table class="rank-table">
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>AS (Ke-1)</th>
+          <th>KOP (Ke-2)</th>
+          <th>KEPALA (Ke-3)</th>
+          <th>EKOR (Ke-4)</th>
+          <th>TOTAL GLOBAL</th>
+        </tr>
+      </thead>
+      <tbody id="rankBody"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+  const ROWS = 7;
+  const COLS = 7;
+  const paitoBody = document.getElementById('paitoBody');
+  const summaryBody = document.getElementById('summaryBody');
+  const recapBody = document.getElementById('recapBody');
+  const recapFoot = document.getElementById('recapFoot');
+  const rankBody = document.getElementById('rankBody');
+  const excelPasteArea = document.getElementById('excelPasteArea');
+
+  // 1. Generate Grid Input 7x7
+  function createGrid() {
+    let html = '';
+    for (let r = 0; r < ROWS; r++) {
+      html += '<tr>';
+      for (let c = 0; c < COLS; c++) {
+        html += `<td><input class="cell-input" data-row="${r}" data-col="${c}" type="text" maxlength="4" oninput="calculateAndRank()" /></td>`;
+      }
+      html += '</tr>';
+    }
+    paitoBody.innerHTML = html;
+  }
+
+  // 2. Parser Excel Data
+  excelPasteArea.addEventListener('paste', function(e) {
+    setTimeout(() => { parseExcelData(this.value); }, 10);
+  });
+  excelPasteArea.addEventListener('input', function() {
+    parseExcelData(this.value);
+  });
+
+  function parseExcelData(text) {
+    if (!text) return;
+    const inputs = document.querySelectorAll('.cell-input');
+    inputs.forEach(input => input.value = '');
+
+    const lines = text.trim().split(/\r?\n/);
+    lines.forEach((line, rIndex) => {
+      if (rIndex >= ROWS) return;
+      const cells = line.split(/\t|;|,\s*/);
+      cells.forEach((cellVal, cIndex) => {
+        if (cIndex >= COLS) return;
+        const cleanVal = cellVal.replace(/\D/g, '').slice(0, 4);
+        const targetInput = document.querySelector(`.cell-input[data-row="${rIndex}"][data-col="${cIndex}"]`);
+        if (targetInput && cleanVal) {
+          targetInput.value = cleanVal;
+        }
+      });
+    });
+
+    calculateAndRank();
+  }
+
+  // 3. Kalkulasi CountIF, Rangking, dan Rangkuman
+  function calculateAndRank() {
+    const counts = Array.from({ length: 10 }, () => [0, 0, 0, 0]);
+    const inputs = document.querySelectorAll('.cell-input');
+
+    inputs.forEach(input => {
+      const val = input.value.trim();
+      if (/^\d{4}$/.test(val)) {
+        [...val].forEach((digit, pos) => {
+          counts[parseInt(digit)][pos]++;
+        });
+      }
+    });
+
+    // --- Render Tabel CountIF ---
+    recapBody.innerHTML = counts.map((row, digit) => {
+      const totalRow = row.reduce((a, b) => a + b, 0);
+      return `
+        <tr>
+          <td><strong>${digit}</strong></td>
+          <td>${row[0]}</td>
+          <td>${row[1]}</td>
+          <td>${row[2]}</td>
+          <td>${row[3]}</td>
+          <td><strong>${totalRow}</strong></td>
+        </tr>
+      `;
+    }).join('');
+
+    // Total Bawah CountIF
+    const colTotals = [0, 1, 2, 3].map(pos => counts.reduce((sum, row) => sum + row[pos], 0));
+    const grandTotal = colTotals.reduce((a, b) => a + b, 0);
+    recapFoot.innerHTML = `
+      <tr>
+        <td>TOTAL</td>
+        <td>${colTotals[0]}</td>
+        <td>${colTotals[1]}</td>
+        <td>${colTotals[2]}</td>
+        <td>${colTotals[3]}</td>
+        <td>${grandTotal}</td>
+      </tr>
+    `;
+
+    // --- Sorting Data ---
+    const getSortedPosition = (posIndex) => {
+      return Array.from({ length: 10 }, (_, digit) => ({
+        digit,
+        count: counts[digit][posIndex]
+      })).sort((a, b) => b.count - a.count);
+    };
+
+    const sortedAS = getSortedPosition(0);
+    const sortedKOP = getSortedPosition(1);
+    const sortedKEPALA = getSortedPosition(2);
+    const sortedEKOR = getSortedPosition(3);
+    const sortedTOTAL = Array.from({ length: 10 }, (_, digit) => ({
+      digit,
+      count: counts[digit].reduce((a, b) => a + b, 0)
+    })).sort((a, b) => b.count - a.count);
+
+    // --- Render Tabel Rangkuman Top 5 (Tanpa Kata "Digit") ---
+    const renderSummaryRow = (label, sortedData) => {
+      let cells = `<td><strong>${label}</strong></td>`;
+      for (let i = 0; i < 5; i++) {
+        cells += `<td><strong>${sortedData[i].digit}</strong> (${sortedData[i].count}x)</td>`;
+      }
+      return `<tr>${cells}</tr>`;
+    };
+
+    summaryBody.innerHTML = `
+      ${renderSummaryRow('AS (Ke-1)', sortedAS)}
+      ${renderSummaryRow('KOP (Ke-2)', sortedKOP)}
+      ${renderSummaryRow('KEPALA (Ke-3)', sortedKEPALA)}
+      ${renderSummaryRow('EKOR (Ke-4)', sortedEKOR)}
+      ${renderSummaryRow('GLOBAL TOTAL', sortedTOTAL)}
+    `;
+
+    // --- Render Detail Tabel Rangking (Tanpa Kata "Digit") ---
+    let rankHTML = '';
+    for (let rank = 0; rank < 10; rank++) {
+      rankHTML += `
+        <tr>
+          <td><strong>#${rank + 1}</strong></td>
+          <td><strong>${sortedAS[rank].digit}</strong> (${sortedAS[rank].count}x)</td>
+          <td><strong>${sortedKOP[rank].digit}</strong> (${sortedKOP[rank].count}x)</td>
+          <td><strong>${sortedKEPALA[rank].digit}</strong> (${sortedKEPALA[rank].count}x)</td>
+          <td><strong>${sortedEKOR[rank].digit}</strong> (${sortedEKOR[rank].count}x)</td>
+          <td><strong>${sortedTOTAL[rank].digit}</strong> (${sortedTOTAL[rank].count}x)</td>
+        </tr>
+      `;
+    }
+    rankBody.innerHTML = rankHTML;
+  }
+
+  function resetInputs() {
+    excelPasteArea.value = '';
+    document.querySelectorAll('.cell-input').forEach(input => input.value = '');
+    calculateAndRank();
+  }
+
+  createGrid();
+  calculateAndRank();
+</script>
+
+</body>
+</html>
